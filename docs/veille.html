@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <!-- ==========================================================================
   NOM DU SCRIPT : veille.html
-  NUMÉRO DE RÉVISION : Révision 1.0
+  NUMÉRO DE RÉVISION : Révision 2.2
   BLOC DESCRIPTIF DES INTÉGRATIONS :
-  - Vue HTML dédiée à la Veille Sécurité Hebdomadaire de CENTURION / RAPTOR-OS 2.0.
-  - Affiche automatiquement le dernier billet hebdomadaire à la une et les
-    archives filtrables par catégorie ou mot-clé depuis 'assets/data/veille.json'.
-  - Charge de manière isolée 'assets/css/veille.css' et 'assets/js/veille-app.js'.
+  - Ajout des points d'ancrage '#veille-controls' et '#veille-pagination-bottom'
+    et liaison avec 'assets/js/veille-pager.js' pour limiter l'affichage à
+    10 bulletins par bloc et activer les listes déroulantes Année / Semaine
+    au-delà de 10 veilles.
+  - Conservation intégrale du flux HTML pur sans dépendance JSON externe.
 =========================================================================== -->
 <html lang="fr">
 <head>
@@ -39,19 +40,138 @@
             </p>
         </header>
 
-        <section id="veille-featured" class="vl-featured-section" aria-label="Bulletin hebdomadaire à la une"></section>
+        <!-- Barre dynamique Année / Semaine / Blocs de 10 (apparaît automatiquement > 10 veilles) -->
+        <div id="veille-controls" class="vl-controls" aria-label="Filtrer et parcourir les veilles" hidden></div>
 
-        <section class="vl-toolbar" aria-label="Filtres et recherche des archives">
-            <div id="veille-filters" class="vl-filters"></div>
-            <div class="vl-search-group">
-                <input type="search" id="veille-search" class="vl-search-input" placeholder="Rechercher (ex: synproxy, pledge, NVMe)..." aria-label="Rechercher dans la veille">
-                <span id="veille-counter" class="vl-counter">Chargement...</span>
-            </div>
+        <section id="veille-list" class="vl-grid" aria-label="Bulletins de veille hebdomadaire">
+           <article class="vl-article-card">
+    <div class="vl-article-header">
+        <span class="vl-badge-week">Semaine 47 — 2026 (2026-11-22)</span>
+        <span class="vl-badge-cat">OpenBSD &amp; Noyau</span>
+    </div>
+    <h3>Dépendances tierces et chaîne logistique : réduire la surface d'attaque des passerelles</h3>
+    <p class="vl-article-summary">
+        Les campagnes d'intrusion visant les infrastructures critiques exploitent prioritairement les bibliothèques tierces, les gestionnaires de paquets et les interpréteurs embarqués plutôt que les protocoles réseau eux-mêmes. L'empilement de dépendances dynamiques et de couches d'abstraction sur les serveurs exposés élargit la surface d'attaque et complexifie l'audit de sécurité. Une seule dépendance compromise dans la chaîne de compilation ou d'exécution suffit à exposer le système à une élévation de privilèges ou à une exfiltration silencieuse.
+    </p>
+    <div class="vl-raptor-box">
+        <strong>Réponse RAPTOR-OS 2.0 :</strong>
+        <span>
+            L'architecture CENTURION / RAPTOR-OS 2.0 élimine toute dépendance tierce superflue grâce à un socle minimaliste OpenBSD/amd64 et des passerelles compilées en C pur statique. Chaque processus réseau est isolé via <code>chroot</code>, restreint aux seuls appels système indispensables par <code>pledge(2)</code> et cantonné à une vue stricte de l'arborescence avec <code>unveil(2)</code>, tandis que <code>kern.securelevel=1</code> (drapeaux immuables <code>schg</code>/<code>sappnd</code>) verrouille les binaires et le journal <code>/raptor_blackbox</code>. En amont, Packet Filter (<code>pf</code>, <code>synproxy</code> et tables dynamiques <code>&lt;partenaires_paiement&gt;</code>, <code>&lt;bruteforce&gt;</code>) filtre strictement le trafic entrant sur l'interface Intel <code>em0</code>.
+        </span>
+    </div>
+</article>
+
+          
+
+            <article class="vl-article-card">
+                <div class="vl-article-header">
+                    <span class="vl-badge-week">Semaine 46 — 2026 (2026-11-15)</span>
+                    <span class="vl-badge-cat">OpenBSD &amp; Noyau</span>
+                </div>
+                <h3>Compromission de paquets tiers et vulnérabilités critiques dans les parseurs réseau dynamiques</h3>
+                <p class="vl-article-summary">
+                    Plusieurs avis publiés ces sept derniers jours signalent des vulnérabilités critiques de dépassement
+                    de tampon et d'exécution de code à distance affectant des bibliothèques tierces populaires de
+                    sérialisation et d'analyse de paquets réseau liées dynamiquement. Parallèlement, des campagnes
+                    d'empoisonnement de dépôts de paquets ont ciblé les chaînes de compilation automatisées pour
+                    injecter des portes dérobées silencieuses lors des mises à jour de dépendances externes.
+                </p>
+                <div class="vl-raptor-box">
+                    <strong>Réponse RAPTOR-OS 2.0 :</strong>
+                    <span>
+                        Sur CENTURION / RAPTOR-OS 2.0, l'architecture en C pur statique dépourvue de dépendances
+                        tierces externes et de parseurs dynamiques complexes élimine par conception l'ensemble de
+                        cette surface d'attaque liée à la chaîne logistique. Chaque démon critique est compilé de
+                        façon autonome et cloisonné par chroot, pledge(2) et unveil(2) sous kern.securelevel=1.
+                    </span>
+                </div>
+            </article>
+
+            <article class="vl-article-card">
+                <div class="vl-article-header">
+                    <span class="vl-badge-week">Semaine 46 — 2026 (2026-11-14)</span>
+                    <span class="vl-badge-cat">Réseau &amp; pf</span>
+                </div>
+                <h3>Botnets IoT haute cadence : pourquoi le filtrage matériel Intel et synproxy deviennent indispensables</h3>
+                <p class="vl-article-summary">
+                    Les campagnes DDoS applicatives et réseau utilisent désormais des rafales courtes mais très denses
+                    (plus de 40 000 paquets/seconde) pour épuiser les tables d'états des pare-feu logiciels classiques
+                    avant même que les systèmes de détection cloud ne réagissent.
+                </p>
+                <div class="vl-raptor-box">
+                    <strong>Réponse RAPTOR-OS 2.0 :</strong>
+                    <span>
+                        Sur CENTURION / RAPTOR-OS 2.0, l'association d'un contrôleur Ethernet Intel dédié (em0) et de
+                        la directive 'synproxy state' dans Packet Filter (pf) absorbe les poignées de main TCP
+                        incomplètes directement au niveau du noyau OpenBSD.
+                    </span>
+                </div>
+            </article>
+
+            <article class="vl-article-card">
+                <div class="vl-article-header">
+                    <span class="vl-badge-week">Semaine 45 — 2026 (2026-11-07)</span>
+                    <span class="vl-badge-cat">OpenBSD &amp; Noyau</span>
+                </div>
+                <h3>OpenBSD 8.0 : le confinement natif (pledge &amp; unveil) face aux vulnérabilités d'exécution de code</h3>
+                <p class="vl-article-summary">
+                    Alors que les environnements généralistes empilent des conteneurs et des agents de surveillance
+                    complexes pour tenter de contenir une intrusion après coup, le modèle OpenBSD restreint
+                    directement les appels système autorisés par chaque processus dès sa première milliseconde.
+                </p>
+                <div class="vl-raptor-box">
+                    <strong>Réponse RAPTOR-OS 2.0 :</strong>
+                    <span>
+                        Chaque passerelle compilée en C pur dans RAPTOR-OS 2.0 déclare strictement ses besoins via
+                        pledge(2) et verrouille son accès au disque avec unveil(2).
+                    </span>
+                </div>
+            </article>
+
+            <article class="vl-article-card">
+                <div class="vl-article-header">
+                    <span class="vl-badge-week">Semaine 44 — 2026 (2026-10-31)</span>
+                    <span class="vl-badge-cat">Paiements &amp; Conformité</span>
+                </div>
+                <h3>Intégrité des journaux d'audit : empêcher l'effacement des traces après incident</h3>
+                <p class="vl-article-summary">
+                    Dans la majorité des incidents documentés en entreprise, la première action d'un intrus consiste à
+                    purger les journaux système et à désactiver les règles de pare-feu afin de masquer son passage.
+                </p>
+                <div class="vl-raptor-box">
+                    <strong>Réponse RAPTOR-OS 2.0 :</strong>
+                    <span>
+                        Avec le verrouillage noyau kern.securelevel=1 et l'attribut système append-only (sappnd / schg)
+                        appliqué sur /raptor_blackbox et /etc/pf.conf, même le compte root ne peut ni tronquer les
+                        preuves ni altérer le filtrage actif.
+                    </span>
+                </div>
+            </article>
+
+            <article class="vl-article-card">
+                <div class="vl-article-header">
+                    <span class="vl-badge-week">Semaine 43 — 2026 (2026-10-24)</span>
+                    <span class="vl-badge-cat">Matériel &amp; Bare-Metal</span>
+                </div>
+                <h3>Bastion Bare-Metal dédié vs VPS mutualisé : reprendre le contrôle physique de la couche matérielle</h3>
+                <p class="vl-article-summary">
+                    Héberger un composant critique de paiement sur une machine virtuelle mutualisée expose les flux
+                    sensibles aux voisins d'hyperviseur, aux failles spéculatives CPU et aux coupures d'API tierces.
+                </p>
+                <div class="vl-raptor-box">
+                    <strong>Réponse RAPTOR-OS 2.0 :</strong>
+                    <span>
+                        Déployer RAPTOR-OS 2.0 sur une machine physique dédiée (bare-metal) équipée d'un SSD NVMe local
+                        et d'un lien Ethernet RJ-45 isolé élimine toute couche d'hyperviseur.
+                    </span>
+                </div>
+            </article>
         </section>
 
-        <section id="veille-list" class="vl-grid" aria-live="polite"></section>
+        <!-- Navigation de bas de page pour passer au bloc de 10 suivant -->
+        <div id="veille-pagination-bottom" class="vl-pagination-bottom" aria-label="Pagination des bulletins" hidden></div>
     </main>
 
-    <script src="assets/js/veille-app.js" defer></script>
+    <script src="assets/js/veille-pager.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<!-- ==========================================================================
+  NOM DU SCRIPT : docs/wiki-glossaire.html
+  NUMÉRO DE RÉVISION : Révision 1.0
+  BLOC DESCRIPTIF DES INTÉGRATIONS :
+  - Chapitre 3 du Wiki CENTURION / RAPTOR-OS 2.0 : Glossaire encyclopédique
+    approfondi des 12 mécanismes noyau OpenBSD, confinement C99 0-Heap,
+    Packet Filter (pf) et sentinelle fanotify/SIGKILL.
+  - Intègre la recherche instantanée sans accent et le filtrage par pilules
+    de domaine via 'assets/js/wiki-app.js' (Rev 1.2).
+=========================================================================== -->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wiki · Glossaire BSD &amp; RAPTOR-OS — CENTURION / RAPTOR-OS 2.0</title>
+    <link rel="stylesheet" href="assets/css/wiki.css">
+</head>
+<body class="raptor-page">
+
+    <nav class="raptor-nav" aria-label="Navigation principale">
+        <a href="index.html" class="raptor-brand">CENTURION // RAPTOR-OS 2.0</a>
+        <div class="raptor-links">
+            <a href="index.html">Accueil</a>
+            <a href="scenarios.html">Post-Mortem</a>
+            <a href="simulateur.html">Simulateur pf</a>
+            <a href="benchmarks.html">Banc d'essai</a>
+            <a href="veille.html">Veille</a>
+            <a href="wiki.html" class="active">Wiki</a>
+            <a href="man.html">Manuel</a>
+            <a href="faq.html">FAQ</a>
+        </div>
+    </nav>
+
+    <div class="wk-wrapper">
+        <header class="wk-header">
+            <div class="wk-header-top">
+                <div>
+                    <span class="wk-kicker">BASE DE CONNAISSANCES SOUVERAINE · CHAPITRE 3 / 3</span>
+                    <h1>Glossaire Encyclopédique BSD &amp; RAPTOR-OS 2.0</h1>
+                </div>
+                <div class="wk-search-box" role="search">
+                    <label for="wk-search-input" class="wk-sr-only">Rechercher dans le glossaire</label>
+                    <input
+                        type="search"
+                        id="wk-search-input"
+                        class="wk-search-input"
+                        placeholder="Filtrer (ex. schg, pledge, OOM, synproxy, fanotify)..."
+                        autocomplete="off"
+                    >
+                    <button type="button" id="wk-search-clear" class="wk-search-clear" title="Effacer la recherche" hidden>✕</button>
+                </div>
+            </div>
+
+            <div class="wk-filter-bar" aria-label="Filtrer par domaine">
+                <button type="button" class="wk-pill is-active" data-filter="all">Toutes les fiches (12)</button>
+                <button type="button" class="wk-pill" data-filter="noyau">Noyau &amp; Immuabilité</button>
+                <button type="button" class="wk-pill" data-filter="confinement">Confinement &amp; C99</button>
+                <button type="button" class="wk-pill" data-filter="reseau">Réseau &amp; pf</button>
+                <button type="button" class="wk-pill" data-filter="sentinelle">Sentinelle &amp; Réflexe</button>
+                <span id="wk-search-status" class="wk-search-status" aria-live="polite"></span>
+            </div>
+        </header>
+
+        <!-- Navigation entre les 3 sections du Wiki -->
+        <nav class="wk-subnav" aria-label="Chapitres du Wiki">
+            <a href="wiki.html">1. Guide de déploiement OBNL</a>
+            <a href="wiki-pf.html">2. Exemples Packet Filter (pf)</a>
+            <a href="wiki-glossaire.html" class="is-current-page">3. Glossaire BSD &amp; RAPTOR-OS</a>
+        </nav>
+
+        <div class="wk-layout">
+            <!-- COLONNE GAUCHE : Index alphabétique/thématique -->
+            <aside class="wk-sidebar-toc" aria-label="Index du glossaire">
+                <div class="wk-toc-header">
+                    <strong>Index technique</strong>
+                    <button type="button" id="wk-toc-toggle" class="wk-toc-toggle" aria-expanded="true">masquer</button>
+                </div>
+                <nav id="wk-toc-nav" class="wk-toc-nav">
+                    <div class="wk-toc-group">
+                        <span class="wk-toc-root">Noyau &amp; Immuabilité</span>
+                        <ol>
+                            <li><a href="#glossaire-securelevel">2.1 kern.securelevel=1</a></li>
+                            <li><a href="#glossaire-worm">2.2 Stockage WORM</a></li>
+                            <li><a href="#glossaire-chflags">2.3 Drapeaux schg / sappnd</a></li>
+                        </ol>
+                    </div>
+                    <div class="wk-toc-group">
+                        <span class="wk-toc-root">Confinement &amp; C99</span>
+                        <ol>
+                            <li><a href="#glossaire-pledge-unveil">2.4 pledge(2) &amp; unveil(2)</a></li>
+                            <li><a href="#glossaire-c99-zero-heap">2.5 Architecture C99 0-Heap</a></li>
+                            <li><a href="#glossaire-oom">2.6 Immunité OOM (-1000)</a></li>
+                        </ol>
+                    </div>
+                    <div class="wk-toc-group">
+                        <span class="wk-toc-root">Réseau &amp; pf</span>
+                        <ol>
+                            <li><a href="#glossaire-pf">2.7 Packet Filter (pf)</a></li>
+                            <li><a href="#glossaire-synproxy">2.8 Protection synproxy</a></li>
+                            <li><a href="#glossaire-em0">2.9 Contrôleur Intel em0</a></li>
+                        </ol>
+                    </div>
+                    <div class="wk-toc-group">
+                        <span class="wk-toc-root">Sentinelle &amp; Réflexe</span>
+                        <ol>
+                            <li><a href="#glossaire-fanotify">2.10 Canaris &amp; fanotify</a></li>
+                            <li><a href="#glossaire-reflex">2.11 Riposte SIGSTOP/SIGKILL</a></li>
+                            <li><a href="#glossaire-blackbox">2.12 Boîte noire /raptor_blackbox</a></li>
+                        </ol>
+                    </div>
+                </nav>
+            </aside>
+
+            <!-- COLONNE CENTRALE : Fiches du glossaire -->
+            <main class="wk-article">
+                <section class="wk-part">
+                    <article id="glossaire-securelevel" class="wk-entry wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>sysctl kern.securelevel</code>
+                        </div>
+                        <h3>2.1 kern.securelevel=1 (Verrouillage du niveau de sécurité noyau)</h3>
+                        <p>
+                            Mécanisme BSD restreignant les privilèges du superutilisateur <code>root</code> lui-même
+                            après le démarrage multi-utilisateur : impossible de retirer un drapeau <code>schg</code>/<code>sappnd</code>,
+                            d'accéder à <code>/dev/kmem</code> ou d'abaisser le niveau sans redémarrer physiquement en mode mono-utilisateur.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-worm" class="wk-entry wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>Write Once, Read Many</code>
+                        </div>
+                        <h3>2.2 Stockage WORM (Write Once, Read Many)</h3>
+                        <p>
+                            Immuabilité logicielle directement sur disque SSD/NVMe obtenue en combinant les drapeaux
+                            d'inœuds <code>schg</code> avec <code>kern.securelevel=1</code>. Toute tentative d'écriture
+                            ou de chiffrement par un rançongiciel échoue immédiatement avec <code>EPERM (Operation not permitted)</code>.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-chflags" class="wk-entry wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>chflags(1) / chflags(2)</code>
+                        </div>
+                        <h3>2.3 Drapeaux système schg et sappnd</h3>
+                        <ul>
+                            <li><strong><code>schg</code> (System Immutable) :</strong> interdit toute modification, renommage ou suppression d'un fichier ou répertoire.</li>
+                            <li><strong><code>sappnd</code> (System Append-Only) :</strong> autorise uniquement l'ajout en fin de fichier, interdisant d'effacer les lignes d'audit existantes.</li>
+                        </ul>
+                    </article>
+
+                    <article id="glossaire-pledge-unveil" class="wk-entry wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>pledge(2) · unveil(2)</code>
+                        </div>
+                        <h3>2.4 Confinement natif pledge(2) et unveil(2)</h3>
+                        <ul>
+                            <li><strong><code>pledge(2)</code> :</strong> restreint un processus aux seules familles d'appels système déclarées (<code>stdio</code>, <code>inet</code>, <code>rpath</code>) sous peine d'abattage immédiat par <code>SIGABRT</code>.</li>
+                            <li><strong><code>unveil(2)</code> :</strong> masque l'ensemble du système de fichiers à l'exception stricte des répertoires autorisés.</li>
+                        </ul>
+                    </article>
+
+                    <article id="glossaire-c99-zero-heap" class="wk-entry wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>ISO/IEC 9899:1999 · Static BSS</code>
+                        </div>
+                        <h3>2.5 Architecture C99 pur statique et 0-Heap</h3>
+                        <p>
+                            Binaires autonomes compilés en C99 sans bibliothèque externe ni allocation dynamique
+                            (<code>malloc</code>/<code>realloc</code>), garantissant une empreinte mémoire déterministe
+                            et l'absence totale de dépendances vulnérables.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-oom" class="wk-entry wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>/proc/self/oom_score_adj · mlockall(2)</code>
+                        </div>
+                        <h3>2.6 Immunité OOM (-1000) et verrouillage RAM (mlockall)</h3>
+                        <p>
+                            Attribution du score <code>-1000</code> au module <code>rap_oom</code> et verrouillage
+                            des pages en mémoire physique (<code>mlockall</code>) pour rendre la sentinelle intouchable
+                            par le <em>OOM Killer</em> lors d'une saturation mémoire.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-pf" class="wk-entry wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>/etc/pf.conf · pfctl(8)</code>
+                        </div>
+                        <h3>2.7 Packet Filter (pf) et étanchéité des flux sortants</h3>
+                        <p>
+                            Pare-feu à états intégré au noyau OpenBSD appliquant un refus total par défaut et un
+                            filtrage sortant strict (<em>Egress Filtering</em>) qui bloque toute exfiltration vers Internet.
+                            Voir le chapitre <a href="wiki-pf.html" class="wk-xref">Exemples Packet Filter (pf)</a>.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-synproxy" class="wk-entry wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>flags S/SA synproxy state</code>
+                        </div>
+                        <h3>2.8 Protection anti-inondation synproxy state</h3>
+                        <p>
+                            Validation complète de la poignée de main TCP en trois temps par le noyau avant de
+                            transmettre la connexion au service final, neutralisant les attaques <em>SYN Flood</em>.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-em0" class="wk-entry wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>em(4) · IEEE 802.3</code>
+                        </div>
+                        <h3>2.9 Contrôleur Ethernet Intel dédié (interface em0)</h3>
+                        <p>
+                            Pilote OpenBSD <code>em(4)</code> pour puces Gigabit Intel avec déchargement matériel
+                            des sommes de contrôle et tenue soutenue sous forte charge réseau.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-fanotify" class="wk-entry wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>fanotify_init(2) · FAN_OPEN_PERM</code>
+                        </div>
+                        <h3>2.10 Fichiers leurres (canaris) et interception noyau fanotify</h3>
+                        <p>
+                            Fichiers appâts binaires de 32 Ko avec en-tête KeePass placés en tête d'arborescence et
+                            surveillés par verrouillage synchrone <code>FAN_OPEN_PERM</code> (0 % CPU en veille).
+                        </p>
+                    </article>
+
+                    <article id="glossaire-reflex" class="wk-entry wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>rap sentry run --arm · SIGSTOP + SIGKILL</code>
+                        </div>
+                        <h3>2.11 Riposte réflexe chirurgicale (SIGSTOP puis SIGKILL)</h3>
+                        <p>
+                            En mode armé (<code>--arm</code>), rejet noyau <code>FAN_DENY</code>, gel immédiat du
+                            processus par <code>SIGSTOP</code> puis destruction non-différable par <code>SIGKILL</code>
+                            en quelques microsecondes.
+                        </p>
+                    </article>
+
+                    <article id="glossaire-blackbox" class="wk-entry wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>/dev/shm/raptor_blackbox · rap sentry dump</code>
+                        </div>
+                        <h3>2.12 Boîte noire médico-légale (/raptor_blackbox)</h3>
+                        <p>
+                            Journal d'incident résidant en mémoire partagée (<code>/dev/shm/raptor_blackbox</code>)
+                            enregistrant l'horodatage haute précision, le PID, la commande complète et la latence
+                            d'abattage en nanosecondes.
+                        </p>
+                    </article>
+                </section>
+            </main>
+
+            <!-- COLONNE DROITE : Infobox -->
+            <aside class="wk-infobox" aria-label="Repères techniques">
+                <div class="wk-infobox-title">Référence Architecture</div>
+                <div class="wk-infobox-subtitle">Couches de Défense en Profondeur</div>
+                <table class="wk-infobox-table">
+                    <tbody>
+                        <tr><th scope="row">Couche 1 (Disque)</th><td><code>schg</code> / <code>sappnd</code> + <code>securelevel=1</code></td></tr>
+                        <tr><th scope="row">Couche 2 (Processus)</th><td><code>pledge(2)</code>, <code>unveil(2)</code>, C99 0-Heap</td></tr>
+                        <tr><th scope="row">Couche 3 (Mémoire)</th><td><code>mlockall</code> + OOM <code>-1000</code></td></tr>
+                        <tr><th scope="row">Couche 4 (Réseau)</th><td><code>pf</code> + <code>synproxy</code> + Egress Drop</td></tr>
+                        <tr><th scope="row">Couche 5 (Réflexe)</th><td>Canaris + <code>FAN_OPEN_PERM</code> + <code>SIGKILL</code></td></tr>
+                    </tbody>
+                </table>
+                <div class="wk-infobox-links">
+                    <strong>Navigation Wiki :</strong>
+                    <a href="wiki.html">← 1. Guide de déploiement OBNL</a>
+                    <a href="wiki-pf.html">→ 2. Exemples Packet Filter (pf)</a>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script src="assets/js/wiki-app.js" defer></script>
+</body>
+</html>

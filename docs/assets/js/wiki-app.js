@@ -1,21 +1,17 @@
 /* ============================================================================
   NOM DU SCRIPT : docs/assets/js/wiki-app.js
-  NUMÉRO DE RÉVISION : Révision 1.0
+  NUMÉRO DE RÉVISION : Révision 1.2
   BLOC DESCRIPTIF DES INTÉGRATIONS :
-  - Moteur interactif autonome du Wiki CENTURION / RAPTOR-OS 2.0 :
-    1. Recherche instantanée insensible à la casse et aux accents sur le guide
-       pratique OBNL et les 12 fiches du glossaire encyclopédique.
-    2. Filtrage rapide par domaine technique (Guide OBNL, Noyau, Confinement,
-       Réseau & pf, Sentinelle & Réflexe).
-    3. Suivi automatique de la section active dans le sommaire latéral gauche
-       (scroll-spy) et pliage/dépliage du sommaire.
-    4. Navigation bidirectionnelle mémorisant l'étape d'origine du guide lors
-       d'un clic vers le glossaire pour offrir un retour en un clic.
+  - Moteur interactif partagé entre les 3 pages du Wiki (wiki.html,
+    wiki-pf.html et wiki-glossaire.html).
+  - Recherche instantanée sans accent et filtrage par domaine (lorsque présents).
+  - Suivi de lecture dans le sommaire latéral (scroll-spy) et pliage du TOC.
+  - Boutons de copie rapide pour les exemples /etc/pf.conf et commandes shell.
 
   INDEX DES FONCTIONS NUMÉROTÉES :
   1. normaliserTexte(texte)
   2. filtrerContenuWiki(requete, categorieActive)
-  3. gererNavigationBidirectionnelle()
+  3. initialiserBoutonsCopie()
   4. initialiserSommaireEspion()
   5. initialiserWiki()
 ============================================================================ */
@@ -63,87 +59,79 @@
             var okTexte = terme === "" || contenu.indexOf(terme) !== -1;
 
             if (okCategorie && okTexte) {
+                bloc.hidden = false;
                 bloc.style.display = "";
                 if (!bloc.classList.contains("wk-lead")) {
                     visibles++;
                 }
             } else {
+                bloc.hidden = true;
                 bloc.style.display = "none";
             }
         });
 
-        /* Masquer l'en-tête d'une grande partie si toutes ses sous-sections sont masquées */
         parties.forEach(function (partie) {
-            var enfantsVisibles = partie.querySelectorAll(
-                ".wk-searchable:not([style*='display: none'])"
+            var enfants = Array.prototype.slice.call(
+                partie.querySelectorAll(".wk-searchable")
             );
-            partie.style.display = enfantsVisibles.length > 0 ? "" : "none";
+            var auMoinsUnVisible = enfants.some(function (enfant) {
+                return !enfant.hidden;
+            });
+            partie.hidden = !auMoinsUnVisible;
+            partie.style.display = auMoinsUnVisible ? "" : "none";
         });
 
         if (statut) {
             if (terme === "" && categorieActive === "all") {
                 statut.textContent = "";
+            } else if (visibles === 0) {
+                statut.textContent = "Aucun résultat trouvé";
             } else {
                 statut.textContent =
-                    visibles + (visibles > 1 ? " sections affichées" : " section affichée");
+                    visibles + (visibles > 1 ? " fiches affichées" : " fiche affichée");
             }
         }
     }
 
     /* ------------------------------------------------------------------------
-       3. gererNavigationBidirectionnelle()
-       Mémorise la section d'origine lorsqu'on clique sur un lien croisé
-       (.wk-xref) et affiche une barre de retour rapide.
+       3. initialiserBoutonsCopie()
+       Branche la copie dans le presse-papiers sur les boutons .wk-copy-btn.
     ------------------------------------------------------------------------ */
-    function gererNavigationBidirectionnelle() {
-        var liensCroises = Array.prototype.slice.call(
-            document.querySelectorAll("a.wk-xref")
+    function initialiserBoutonsCopie() {
+        var boutons = Array.prototype.slice.call(
+            document.querySelectorAll(".wk-copy-btn")
         );
-        var barreRetour = document.getElementById("wk-return-bar");
-        var labelRetour = document.getElementById("wk-return-label");
-        var btnRetour = document.getElementById("wk-return-btn");
-        var origineId = null;
 
-        if (!barreRetour || !btnRetour) {
-            return;
-        }
-
-        liensCroises.forEach(function (lien) {
-            lien.addEventListener("click", function () {
-                var sectionParente = lien.closest("article, section");
-                var cibleHref = lien.getAttribute("href");
-
-                if (sectionParente && sectionParente.id) {
-                    origineId = sectionParente.id;
-                    var titreOrigine = sectionParente.querySelector("h3, h2");
-                    if (labelRetour && titreOrigine) {
-                        labelRetour.textContent = "Depuis : " + titreOrigine.textContent.trim();
-                    }
-                    barreRetour.hidden = false;
+        boutons.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var entete = btn.closest(".wk-code-header");
+                var pre = entete ? entete.nextElementSibling : null;
+                var codeEl = pre ? pre.querySelector("code") : null;
+                if (!codeEl) {
+                    return;
                 }
 
-                /* Surligner brièvement la fiche cible */
-                if (cibleHref && cibleHref.charAt(0) === "#") {
-                    var cibleEl = document.getElementById(cibleHref.slice(1));
-                    if (cibleEl) {
-                        cibleEl.classList.add("is-highlighted");
+                var texte = codeEl.textContent;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(texte).then(function () {
+                        btn.textContent = "Copié ✓";
                         window.setTimeout(function () {
-                            cibleEl.classList.remove("is-highlighted");
-                        }, 2400);
-                    }
+                            btn.textContent = "Copier";
+                        }, 1800);
+                    });
+                } else {
+                    var zone = document.createElement("textarea");
+                    zone.value = texte;
+                    document.body.appendChild(zone);
+                    zone.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(zone);
+                    btn.textContent = "Copié ✓";
+                    window.setTimeout(function () {
+                        btn.textContent = "Copier";
+                    }, 1800);
                 }
             });
-        });
-
-        btnRetour.addEventListener("click", function () {
-            if (origineId) {
-                var elOrigine = document.getElementById(origineId);
-                if (elOrigine) {
-                    elOrigine.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
-            }
-            barreRetour.hidden = true;
-            origineId = null;
         });
     }
 
@@ -156,7 +144,8 @@
         var navToc = document.getElementById("wk-toc-nav");
 
         if (btnToggle && navToc) {
-            btnToggle.addEventListener("click", function () {
+            btnToggle.addEventListener("click", function (e) {
+                e.preventDefault();
                 var ferme = navToc.classList.toggle("is-collapsed");
                 btnToggle.textContent = ferme ? "afficher" : "masquer";
                 btnToggle.setAttribute("aria-expanded", String(!ferme));
@@ -198,7 +187,7 @@
 
     /* ------------------------------------------------------------------------
        5. initialiserWiki()
-       Point d'entrée principal : branche la recherche, les filtres et le TOC.
+       Point d'entrée principal : branche recherche, filtres, copie et TOC.
     ------------------------------------------------------------------------ */
     function initialiserWiki() {
         var inputRecherche = document.getElementById("wk-search-input");
@@ -241,7 +230,7 @@
             });
         });
 
-        gererNavigationBidirectionnelle();
+        initialiserBoutonsCopie();
         initialiserSommaireEspion();
     }
 

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!-- ==========================================================================
+  NOM DU SCRIPT : docs/wiki-pf.html
+  NUMÉRO DE RÉVISION : Révision 1.0
+  BLOC DESCRIPTIF DES INTÉGRATIONS :
+  - Chapitre 2 du Wiki CENTURION / RAPTOR-OS 2.0 dédié aux configurations
+    complètes et commentées d'OpenBSD Packet Filter (/etc/pf.conf) :
+    * Modèle A : Coffre-fort WORM isolé pour OBNL (egress filtering total).
+    * Modèle B : Passerelle transactionnelle durcie (synproxy state, limite
+      anti-bruteforce SSH avec table <bruteforce> et <partenaires_paiement>).
+    * Modèle C : Commandes d'exploitation pfctl en temps réel et maintenance
+      sous drapeau immuable schg.
+  - Liaison avec 'assets/css/wiki.css' (Rev 1.1) et 'assets/js/wiki-app.js' (Rev 1.2).
+=========================================================================== -->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wiki · Exemples Packet Filter (pf) — CENTURION / RAPTOR-OS 2.0</title>
+    <link rel="stylesheet" href="assets/css/wiki.css">
+</head>
+<body class="raptor-page">
+
+    <nav class="raptor-nav" aria-label="Navigation principale">
+        <a href="index.html" class="raptor-brand">CENTURION // RAPTOR-OS 2.0</a>
+        <div class="raptor-links">
+            <a href="index.html">Accueil</a>
+            <a href="scenarios.html">Post-Mortem</a>
+            <a href="simulateur.html">Simulateur pf</a>
+            <a href="benchmarks.html">Banc d'essai</a>
+            <a href="veille.html">Veille</a>
+            <a href="wiki.html" class="active">Wiki</a>
+            <a href="man.html">Manuel</a>
+            <a href="faq.html">FAQ</a>
+        </div>
+    </nav>
+
+    <div class="wk-wrapper">
+        <header class="wk-header">
+            <div class="wk-header-top">
+                <div>
+                    <span class="wk-kicker">BASE DE CONNAISSANCES SOUVERAINE · CHAPITRE 2 / 3</span>
+                    <h1>Exemples Complets Packet Filter (<code>/etc/pf.conf</code>)</h1>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation entre les 3 sections du Wiki -->
+        <nav class="wk-subnav" aria-label="Chapitres du Wiki">
+            <a href="wiki.html">1. Guide de déploiement OBNL</a>
+            <a href="wiki-pf.html" class="is-current-page">2. Exemples Packet Filter (pf)</a>
+            <a href="wiki-glossaire.html">3. Glossaire BSD &amp; RAPTOR-OS</a>
+        </nav>
+
+        <div class="wk-layout">
+            <!-- COLONNE GAUCHE : Sommaire -->
+            <aside class="wk-sidebar-toc" aria-label="Sommaire Packet Filter">
+                <div class="wk-toc-header">
+                    <strong>Sommaire</strong>
+                    <button type="button" id="wk-toc-toggle" class="wk-toc-toggle" aria-expanded="true">masquer</button>
+                </div>
+                <nav id="wk-toc-nav" class="wk-toc-nav">
+                    <div class="wk-toc-group">
+                        <a href="#pf-principes" class="wk-toc-root">2.1 Anatomie d'un pf.conf</a>
+                    </div>
+                    <div class="wk-toc-group">
+                        <a href="#pf-modele-obnl" class="wk-toc-root">2.2 Modèle A : Coffre-fort OBNL</a>
+                    </div>
+                    <div class="wk-toc-group">
+                        <a href="#pf-modele-passerelle" class="wk-toc-root">2.3 Modèle B : Passerelle synproxy</a>
+                    </div>
+                    <div class="wk-toc-group">
+                        <a href="#pf-commandes" class="wk-toc-root">2.4 Commandes pfctl en direct</a>
+                    </div>
+                    <div class="wk-toc-group">
+                        <a href="#pf-maintenance-schg" class="wk-toc-root">2.5 Modifier un pf.conf scellé</a>
+                    </div>
+                </nav>
+            </aside>
+
+            <!-- COLONNE CENTRALE : Exemples pf.conf -->
+            <main class="wk-article">
+                <section class="wk-lead">
+                    <p>
+                        Dans OpenBSD, le pare-feu noyau <strong>Packet Filter (<code>pf</code>)</strong> lit ses
+                        règles de haut en bas dans <code>/etc/pf.conf</code> : sauf mention <code>quick</code>, la
+                        <strong>dernière règle correspondante</strong> l'emporte. Tous les exemples ci-dessous
+                        appliquent le principe du <strong>refus total par défaut</strong> et du <strong>filtrage
+                        sortant strict (<em>Egress Filtering</em>)</strong> afin d'empêcher toute exfiltration de
+                        données vers Internet.
+                    </p>
+                </section>
+
+                <article id="pf-principes" class="wk-entry">
+                    <h3>2.1 Ordre canonique des blocs dans <code>/etc/pf.conf</code></h3>
+                    <p>
+                        OpenBSD impose un ordre logique précis dans le fichier de configuration (les options et
+                        tables avant les règles de filtrage) :
+                    </p>
+                    <ol>
+                        <li><strong>Macros et tables :</strong> définition de l'interface réseau (<code>em0</code>), des sous-réseaux autorisés et des listes dynamiques en mémoire (<code>table &lt;bruteforce&gt; persist</code>).</li>
+                        <li><strong>Options et normalisation (<code>scrub</code>) :</strong> nettoyage des paquets IP fragmentés ou malformés avant inspection.</li>
+                        <li><strong>Verrouillage par défaut (<code>block log all</code>) :</strong> blocage et journalisation de tout trafic entrant et sortant non autorisé.</li>
+                        <li><strong>Règles d'autorisation chirurgicales (<code>pass</code>) :</strong> ouverture minimale des seuls flux indispensables.</li>
+                    </ol>
+                </article>
+
+                <article id="pf-modele-obnl" class="wk-entry">
+                    <h3>2.2 Modèle A : Coffre-fort d'archives OBNL (étanchéité maximale)</h3>
+                    <p>
+                        Ce modèle convient à un bastion dédié uniquement à la sauvegarde sécurisée des dossiers d'un
+                        organisme sur le réseau local (<code>192.168.1.0/24</code>). <strong>Aucune connexion sortante
+                        vers Internet n'est autorisée</strong> : même si un programme malveillant s'exécutait sur la
+                        machine, il serait incapable de joindre un serveur externe.
+                    </p>
+                    <div class="wk-code-header">
+                        <span>/etc/pf.conf — Profil Coffre-Fort OBNL Isolé (OpenBSD)</span>
+                        <button type="button" class="wk-copy-btn">Copier</button>
+                    </div>
+                    <pre class="wk-code-block"><code># ============================================================================
+# /etc/pf.conf — CENTURION / RAPTOR-OS 2.0 (Profil Coffre-Fort OBNL)
+# ============================================================================
+
+# 1. Interfaces et réseaux autorisés
+ext_if    = "em0"
+admin_pc  = "192.168.1.50"        # Poste fixe du responsable informatique
+lan_obnl  = "192.168.1.0/24"      # Réseau interne des postes autorisés
+
+# 2. Tables dynamiques en mémoire noyau
+table &lt;bruteforce&gt; persist
+
+# 3. Options globales et normalisation des paquets
+set block-policy drop
+set loginterface $ext_if
+set skip on lo0
+match in all scrub (no-df random-id max-mss 1440)
+
+# 4. Politique par défaut : TOUT bloquer (entrant ET sortant)
+block log all
+antispoof quick for { lo0 $ext_if }
+
+# 5. Bannissement immédiat des adresses IP hostiles
+block in quick from &lt;bruteforce&gt;
+
+# 6. Administration SSH réservée exclusivement au poste de gestion
+pass in quick on $ext_if proto tcp from $admin_pc to ($ext_if) port 22 \
+    keep state (max-src-conn 3, max-src-conn-rate 2/30, overload &lt;bruteforce&gt; flush global)
+
+# 7. Dépôt des sauvegardes chiffrées (SFTP / rsync sur SSH) depuis le LAN
+pass in quick on $ext_if proto tcp from $lan_obnl to ($ext_if) port 2222 \
+    keep state (max-src-conn 10, max-src-conn-rate 5/10, overload &lt;bruteforce&gt; flush global)
+
+# 8. Diagnostic ICMP minimal (ping local uniquement)
+pass in quick on $ext_if inet proto icmp from $lan_obnl to ($ext_if) icmp-type echoreq</code></pre>
+                </article>
+
+                <article id="pf-modele-passerelle" class="wk-entry">
+                    <h3>2.3 Modèle B : Passerelle transactionnelle avec <code>synproxy</code> et liste blanche</h3>
+                    <p>
+                        Ce second modèle protège un serveur exposant un portail HTTPS (port <code>443</code>) et
+                        communiquant uniquement avec des partenaires bancaires ou institutionnels identifiés dans une
+                        table blanche. La directive <a href="wiki-glossaire.html#glossaire-synproxy" class="wk-xref"><code>synproxy state</code></a>
+                        absorbe les attaques par saturation <em>SYN Flood</em> directement dans le noyau.
+                    </p>
+                    <div class="wk-code-header">
+                        <span>/etc/pf.conf — Profil Passerelle Durcie synproxy &amp; Liste Blanche</span>
+                        <button type="button" class="wk-copy-btn">Copier</button>
+                    </div>
+                    <pre class="wk-code-block"><code># ============================================================================
+# /etc/pf.conf — CENTURION / RAPTOR-OS 2.0 (Profil Passerelle Transactionnelle)
+# ============================================================================
+
+ext_if   = "em0"
+mgmt_net = "10.10.99.0/24"        # VLAN d'administration isolé
+
+# Tables persistantes chargées depuis disque immuable
+table &lt;bruteforce&gt; persist
+table &lt;partenaires_paiement&gt; persist file "/etc/pf.partenaires"
+
+set block-policy drop
+set state-policy if-bound
+set limit { states 100000, frags 5000, src-nodes 25000 }
+set skip on lo0
+
+match in all scrub (no-df random-id max-mss 1440)
+
+# Verrouillage intégral entrant et sortant
+block log all
+antispoof quick for { lo0 $ext_if }
+block in quick from &lt;bruteforce&gt;
+
+# Protection anti-SYN Flood sur le service HTTPS public
+pass in quick on $ext_if proto tcp from any to ($ext_if) port 443 \
+    flags S/SA synproxy state \
+    (max-src-conn 40, max-src-conn-rate 25/10, overload &lt;bruteforce&gt; flush global)
+
+# Flux sortant (Egress) autorisé UNIQUEMENT vers les partenaires certifiés
+pass out quick on $ext_if proto tcp from ($ext_if) to &lt;partenaires_paiement&gt; port 443 \
+    modulate state
+
+# Synchronisation horaire NTP souveraine (indispensable pour la boîte noire)
+pass out quick on $ext_if proto udp from ($ext_if) to any port 123 keep state
+
+# Administration SSH restreinte au VLAN de gestion
+pass in quick on $ext_if proto tcp from $mgmt_net to ($ext_if) port 22 \
+    keep state (max-src-conn 3, max-src-conn-rate 2/30, overload &lt;bruteforce&gt; flush global)</code></pre>
+                </article>
+
+                <article id="pf-commandes" class="wk-entry">
+                    <h3>2.4 Commandes <code>pfctl</code> d'exploitation en temps réel</h3>
+                    <p>
+                        Même lorsque <code>/etc/pf.conf</code> est scellé par le drapeau <code>schg</code> et que le
+                        noyau tourne en <code>kern.securelevel=1</code>, l'administrateur peut inspecter les compteurs
+                        et injecter ou retirer des adresses IP dans les tables en mémoire :
+                    </p>
+                    <div class="wk-code-header">
+                        <span>Shell root — Pilotage &amp; diagnostic Packet Filter</span>
+                        <button type="button" class="wk-copy-btn">Copier</button>
+                    </div>
+                    <pre class="wk-code-block"><code># Tester la syntaxe sans appliquer les règles (indispensable avant chargement)
+pfctl -nf /etc/pf.conf
+
+# Charger et activer les règles
+pfctl -ef /etc/pf.conf
+
+# Afficher les règles actives avec leurs compteurs de paquets bloqués/passés
+pfctl -vsr
+
+# Lister les adresses IP automatiquement bannies dans la table &lt;bruteforce&gt;
+pfctl -t bruteforce -T show
+
+# Bannir manuellement une IP suspecte et couper immédiatement ses sessions actives
+pfctl -t bruteforce -T add 203.0.113.88
+pfctl -k 203.0.113.88
+
+# Débloquer une adresse légitime mise en quarantaine par erreur
+pfctl -t bruteforce -T delete 192.168.1.42
+
+# Observer les paquets bloqués en temps réel sur l'interface de journalisation pflog0
+tcpdump -n -e -ttt -i pflog0</code></pre>
+                </article>
+
+                <article id="pf-maintenance-schg" class="wk-entry">
+                    <h3>2.5 Procédure pour modifier un <code>/etc/pf.conf</code> scellé (<code>schg</code>)</h3>
+                    <p>
+                        Par sécurité, lorsque <code>kern.securelevel=1</code> est actif, même l'utilisateur <code>root</code>
+                        ne peut pas retirer le drapeau <code>schg</code> sur <code>/etc/pf.conf</code>. Pour mettre à
+                        jour durablement les règles de pare-feu lors d'une fenêtre de maintenance :
+                    </p>
+                    <ol>
+                        <li>Redémarrer la machine physiquement et entrer <code>boot -s</code> à l'invite <code>boot&gt;</code> (mode mono-utilisateur, où <code>kern.securelevel=0</code>).</li>
+                        <li>Monter les partitions en écriture : <code>fsck -p &amp;&amp; mount -a</code>.</li>
+                        <li>Retirer le sceau : <code>chflags noschg /etc/pf.conf</code>.</li>
+                        <li>Éditer le fichier avec <code>rap-edit /etc/pf.conf</code>, valider avec <code>pfctl -nf /etc/pf.conf</code>, puis reposer le sceau : <code>chflags schg /etc/pf.conf</code>.</li>
+                        <li>Redémarrer normalement avec <code>reboot</code> pour réenclencher <code>kern.securelevel=1</code>.</li>
+                    </ol>
+                </article>
+            </main>
+
+            <!-- COLONNE DROITE : Infobox pf -->
+            <aside class="wk-infobox" aria-label="Fiche technique Packet Filter">
+                <div class="wk-infobox-title">Packet Filter (pf)</div>
+                <div class="wk-infobox-subtitle">Pare-Feu Noyau OpenBSD</div>
+                <div class="wk-infobox-emblem">
+                    <div class="wk-emblem-shield">PF // KERNEL</div>
+                    <span>Filtrage d'États · synproxy · Egress Drop</span>
+                </div>
+                <table class="wk-infobox-table">
+                    <tbody>
+                        <tr><th scope="row">Fichier maître</th><td><code>/etc/pf.conf</code> (scellé <code>schg</code>)</td></tr>
+                        <tr><th scope="row">Contrôleur</th><td><code>pfctl(8)</code></td></tr>
+                        <tr><th scope="row">Journalisation</th><td>Interface virtuelle <code>pflog0</code></td></tr>
+                        <tr><th scope="row">Politique défaut</th><td><code>block log all</code> (entrant &amp; sortant)</td></tr>
+                        <tr><th scope="row">Anti-SYN Flood</th><td><code>flags S/SA synproxy state</code></td></tr>
+                        <tr><th scope="row">Quarantaine IP</th><td><code>overload &lt;bruteforce&gt; flush global</code></td></tr>
+                    </tbody>
+                </table>
+                <div class="wk-infobox-links">
+                    <strong>Outils liés :</strong>
+                    <a href="simulateur.html">→ Tester ces règles dans le Simulateur pf</a>
+                    <a href="wiki.html">← Revenir au Guide OBNL</a>
+                    <a href="wiki-glossaire.html">→ Voir le Glossaire BSD &amp; C99</a>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script src="assets/js/wiki-app.js" defer></script>
+</body>
+</html>

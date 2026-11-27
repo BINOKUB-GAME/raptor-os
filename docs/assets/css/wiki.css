@@ -1,0 +1,615 @@
+/* ============================================================================
+  NOM DU SCRIPT : docs/assets/css/wiki.css
+  NUMÉRO DE RÉVISION : Révision 1.0
+  BLOC DESCRIPTIF DES INTÉGRATIONS :
+  - Mise en page encyclopédique à 3 colonnes (Sommaire latéral fixe à gauche,
+    corps éditorial central avec liens bidirectionnels, Infobox technique à
+    droite) adaptée au thème sombre souverain de CENTURION / RAPTOR-OS 2.0.
+  - Styles de la barre de recherche instantanée, des filtres par catégorie,
+    des blocs de code et de la barre flottante de retour contextuel.
+  - Adaptation responsive complète sur tablette et mobile.
+=========================================================================== */
+
+:root {
+    --wk-bg: #070b14;
+    --wk-surface: #0f172a;
+    --wk-surface-alt: #131d33;
+    --wk-border: rgba(56, 189, 248, 0.22);
+    --wk-border-strong: rgba(56, 189, 248, 0.45);
+    --wk-text: #e2e8f0;
+    --wk-text-muted: #94a3b8;
+    --wk-accent: #38bdf8;
+    --wk-accent-hover: #7dd3fc;
+    --wk-danger: #ef4444;
+    --wk-success: #10b981;
+    --wk-warn: #f59e0b;
+    --wk-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --wk-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+}
+
+body.raptor-page {
+    margin: 0;
+    background-color: var(--wk-bg);
+    color: var(--wk-text);
+    font-family: var(--wk-sans);
+    line-height: 1.68;
+}
+
+/* Barre de navigation principale harmonisée avec le reste du site */
+.raptor-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 2rem;
+    background: rgba(7, 11, 20, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--wk-border);
+}
+
+.raptor-brand {
+    color: var(--wk-accent);
+    font-family: var(--wk-mono);
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+}
+
+.raptor-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.1rem;
+}
+
+.raptor-links a {
+    color: var(--wk-text-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.15s ease;
+}
+
+.raptor-links a:hover,
+.raptor-links a.active {
+    color: var(--wk-accent);
+}
+
+/* Conteneur global du Wiki */
+.wk-wrapper {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 1.75rem 1.5rem 4.5rem;
+}
+
+.wk-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+}
+
+/* En-tête encyclopédique et recherche */
+.wk-header {
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 10px;
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.75rem;
+}
+
+.wk-header-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.wk-kicker {
+    display: block;
+    font-family: var(--wk-mono);
+    font-size: 0.78rem;
+    color: var(--wk-accent);
+    letter-spacing: 0.06em;
+    margin-bottom: 0.25rem;
+}
+
+.wk-header h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+.wk-search-box {
+    position: relative;
+    flex: 1 1 320px;
+    max-width: 440px;
+}
+
+.wk-search-input {
+    width: 100%;
+    padding: 0.6rem 2.2rem 0.6rem 0.9rem;
+    background: #080d1a;
+    color: #f8fafc;
+    border: 1px solid var(--wk-border-strong);
+    border-radius: 6px;
+    font-size: 0.92rem;
+}
+
+.wk-search-input:focus {
+    outline: none;
+    border-color: var(--wk-accent);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.wk-search-clear {
+    position: absolute;
+    right: 0.55rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--wk-text-muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.wk-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+
+.wk-pill {
+    background: rgba(15, 23, 42, 0.9);
+    color: var(--wk-text-muted);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.wk-pill:hover {
+    border-color: var(--wk-accent);
+    color: #f8fafc;
+}
+
+.wk-pill.is-active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--wk-accent);
+    color: var(--wk-accent);
+}
+
+.wk-search-status {
+    margin-left: auto;
+    font-family: var(--wk-mono);
+    font-size: 0.8rem;
+    color: var(--wk-text-muted);
+}
+
+/* Grille 3 colonnes façon Wikipédia */
+.wk-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr) 310px;
+    gap: 1.75rem;
+    align-items: start;
+}
+
+/* Colonne Gauche : Sommaire fixe */
+.wk-sidebar-toc {
+    position: sticky;
+    top: 4.75rem;
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 8px;
+    padding: 1rem 1.1rem;
+    font-size: 0.86rem;
+}
+
+.wk-toc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.wk-toc-toggle {
+    background: transparent;
+    border: none;
+    color: var(--wk-accent);
+    font-size: 0.78rem;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.wk-toc-nav.is-collapsed {
+    display: none;
+}
+
+.wk-toc-group {
+    margin-bottom: 0.9rem;
+}
+
+.wk-toc-root {
+    display: block;
+    font-weight: 700;
+    color: #f8fafc;
+    text-decoration: none;
+    margin-bottom: 0.35rem;
+}
+
+.wk-toc-group ol {
+    list-style: none;
+    margin: 0;
+    padding-left: 0.65rem;
+    border-left: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.wk-toc-group li {
+    margin: 0.28rem 0;
+}
+
+.wk-toc-nav a {
+    color: var(--wk-text-muted);
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.wk-toc-nav a:hover,
+.wk-toc-nav a.is-current {
+    color: var(--wk-accent);
+    font-weight: 600;
+}
+
+/* Colonne Centrale : Article & Fiches */
+.wk-article {
+    min-width: 0;
+}
+
+.wk-lead {
+    background: var(--wk-surface);
+    border-left: 4px solid var(--wk-accent);
+    border-top: 1px solid var(--wk-border);
+    border-right: 1px solid var(--wk-border);
+    border-bottom: 1px solid var(--wk-border);
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.wk-lead p:first-child {
+    margin-top: 0;
+}
+
+.wk-lead p:last-child {
+    margin-bottom: 0;
+}
+
+.wk-part {
+    margin-bottom: 2.5rem;
+}
+
+.wk-part-banner {
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 2px solid var(--wk-border-strong);
+}
+
+.wk-part-tag {
+    display: inline-block;
+    font-family: var(--wk-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--wk-accent);
+    letter-spacing: 0.05em;
+}
+
+.wk-part-banner h2 {
+    margin: 0.2rem 0 0;
+    font-size: 1.4rem;
+    color: #f8fafc;
+}
+
+.wk-entry {
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 8px;
+    padding: 1.35rem 1.5rem;
+    margin-bottom: 1.25rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wk-entry:target,
+.wk-entry.is-highlighted {
+    border-color: var(--wk-accent);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.wk-entry h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+    color: #f8fafc;
+}
+
+.wk-entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+}
+
+.wk-domain-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--wk-accent);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 0.18rem 0.55rem;
+    border-radius: 4px;
+}
+
+.wk-entry-meta code {
+    font-family: var(--wk-mono);
+    font-size: 0.8rem;
+    color: var(--wk-text-muted);
+}
+
+/* Liens croisés encyclopédiques */
+.wk-xref {
+    color: var(--wk-accent);
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+    font-weight: 500;
+}
+
+.wk-xref:hover {
+    color: var(--wk-accent-hover);
+    text-decoration-style: solid;
+}
+
+code {
+    font-family: var(--wk-mono);
+    font-size: 0.88em;
+    background: rgba(8, 13, 26, 0.85);
+    color: #7dd3fc;
+    padding: 0.12rem 0.38rem;
+    border-radius: 4px;
+}
+
+.wk-code-block {
+    background: #060a12;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    overflow-x: auto;
+    margin: 0.9rem 0;
+}
+
+.wk-code-block code {
+    background: transparent;
+    padding: 0;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+    line-height: 1.55;
+}
+
+.wk-spec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.wk-spec-card {
+    background: var(--wk-surface-alt);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+    padding: 0.95rem 1.1rem;
+}
+
+.wk-spec-card strong {
+    display: block;
+    color: var(--wk-accent);
+    margin-bottom: 0.45rem;
+}
+
+.wk-spec-card ul,
+.wk-spec-card p {
+    margin: 0;
+    font-size: 0.92rem;
+}
+
+.wk-spec-card ul {
+    padding-left: 1.2rem;
+}
+
+/* Colonne Droite : Infobox style Wikipédia */
+.wk-infobox {
+    position: sticky;
+    top: 4.75rem;
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 0.85rem;
+}
+
+.wk-infobox-title {
+    background: rgba(56, 189, 248, 0.18);
+    color: #f8fafc;
+    font-weight: 700;
+    font-size: 0.98rem;
+    text-align: center;
+    padding: 0.7rem 0.75rem 0.2rem;
+}
+
+.wk-infobox-subtitle {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--wk-accent);
+    font-size: 0.78rem;
+    text-align: center;
+    padding: 0 0.75rem 0.65rem;
+    border-bottom: 1px solid var(--wk-border);
+}
+
+.wk-infobox-emblem {
+    text-align: center;
+    padding: 0.9rem 0.75rem;
+    background: #090f1d;
+    border-bottom: 1px solid var(--wk-border);
+}
+
+.wk-emblem-shield {
+    display: inline-block;
+    font-family: var(--wk-mono);
+    font-weight: 800;
+    font-size: 1.15rem;
+    color: #f8fafc;
+    border: 2px solid var(--wk-accent);
+    padding: 0.35rem 0.95rem;
+    border-radius: 6px;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.35rem;
+}
+
+.wk-infobox-emblem span {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--wk-text-muted);
+}
+
+.wk-infobox-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.wk-infobox-table th,
+.wk-infobox-table td {
+    padding: 0.48rem 0.75rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    vertical-align: top;
+    text-align: left;
+}
+
+.wk-infobox-table th {
+    width: 38%;
+    color: var(--wk-text-muted);
+    font-weight: 600;
+}
+
+.wk-infobox-table td {
+    color: #f1f5f9;
+}
+
+.wk-infobox-links {
+    padding: 0.8rem 0.85rem;
+    background: #090f1d;
+}
+
+.wk-infobox-links strong {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--wk-text-muted);
+    margin-bottom: 0.4rem;
+}
+
+.wk-infobox-links a {
+    display: block;
+    color: var(--wk-accent);
+    text-decoration: none;
+    font-size: 0.82rem;
+    margin: 0.25rem 0;
+}
+
+.wk-infobox-links a:hover {
+    text-decoration: underline;
+}
+
+/* Barre flottante de retour contextuel */
+.wk-return-bar {
+    position: fixed;
+    bottom: 1.25rem;
+    right: 1.5rem;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    background: #0f172a;
+    border: 1px solid var(--wk-accent);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+}
+
+.wk-return-bar[hidden] {
+    display: none;
+}
+
+.wk-return-btn {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--wk-accent);
+    border: 1px solid var(--wk-accent);
+    border-radius: 5px;
+    padding: 0.35rem 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wk-return-btn:hover {
+    background: rgba(56, 189, 248, 0.3);
+}
+
+/* Adaptation Tablette & Mobile */
+@media (max-width: 1180px) {
+    .wk-layout {
+        grid-template-columns: 220px minmax(0, 1fr);
+    }
+    .wk-infobox {
+        position: static;
+        grid-column: 1 / -1;
+        order: -1;
+    }
+}
+
+@media (max-width: 820px) {
+    .wk-layout {
+        grid-template-columns: 1fr;
+    }
+    .wk-sidebar-toc {
+        position: static;
+        max-height: none;
+    }
+}

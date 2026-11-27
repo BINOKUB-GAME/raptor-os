@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<!-- ==========================================================================
+  NOM DU SCRIPT : docs/wiki.html
+  NUMÉRO DE RÉVISION : Révision 1.0
+  BLOC DESCRIPTIF DES INTÉGRATIONS :
+  - Page encyclopédique et pédagogique autonome de CENTURION / RAPTOR-OS 2.0.
+  - Architecture inspirée de Wikipédia à 3 colonnes : sommaire latéral fixe à
+    gauche, corps éditorial central avec liens croisés bidirectionnels et fiche
+    signalétique technique (Infobox) à droite.
+  - Partie I : Guide pratique pas-à-pas destiné aux administrateurs et bénévoles
+    d'organismes à but non lucratif (OBNL).
+  - Partie II : Glossaire encyclopédique approfondi des mécanismes OpenBSD,
+    Packet Filter (pf), confinement C99 0-Heap et sentinelle fanotify.
+  - Liaison avec 'assets/css/wiki.css' et 'assets/js/wiki-app.js'.
+=========================================================================== -->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wiki &amp; Guide OBNL — CENTURION / RAPTOR-OS 2.0</title>
+    <link rel="stylesheet" href="assets/css/wiki.css">
+</head>
+<body class="raptor-page">
+
+    <nav class="raptor-nav" aria-label="Navigation principale">
+        <a href="index.html" class="raptor-brand">CENTURION // RAPTOR-OS 2.0</a>
+        <div class="raptor-links">
+            <a href="index.html">Accueil</a>
+            <a href="scenarios.html">Post-Mortem</a>
+            <a href="simulateur.html">Simulateur pf</a>
+            <a href="benchmarks.html">Banc d'essai</a>
+            <a href="veille.html">Veille</a>
+            <a href="wiki.html" class="active">Wiki</a>
+            <a href="man.html">Manuel</a>
+            <a href="faq.html">FAQ</a>
+        </div>
+    </nav>
+
+    <div class="wk-wrapper">
+        <!-- En-tête encyclopédique et barre de recherche instantanée -->
+        <header class="wk-header">
+            <div class="wk-header-top">
+                <div>
+                    <span class="wk-kicker">BASE DE CONNAISSANCES SOUVERAINE · RÉVISION 2.0</span>
+                    <h1>Encyclopédie &amp; Guide Pratique CENTURION / RAPTOR-OS 2.0</h1>
+                </div>
+                <div class="wk-search-box" role="search">
+                    <label for="wk-search-input" class="wk-sr-only">Rechercher dans le Wiki</label>
+                    <input
+                        type="search"
+                        id="wk-search-input"
+                        class="wk-search-input"
+                        placeholder="Rechercher un concept (ex. schg, pf, OBNL, fanotify, pledge)..."
+                        autocomplete="off"
+                    >
+                    <button type="button" id="wk-search-clear" class="wk-search-clear" title="Effacer la recherche" hidden>✕</button>
+                </div>
+            </div>
+
+            <div class="wk-filter-bar" aria-label="Filtrer par domaine">
+                <button type="button" class="wk-pill is-active" data-filter="all">Tout l'article</button>
+                <button type="button" class="wk-pill" data-filter="guide-obnl">Partie I : Guide OBNL</button>
+                <button type="button" class="wk-pill" data-filter="noyau">Noyau &amp; Immuabilité</button>
+                <button type="button" class="wk-pill" data-filter="confinement">Confinement &amp; C99</button>
+                <button type="button" class="wk-pill" data-filter="reseau">Réseau &amp; pf</button>
+                <button type="button" class="wk-pill" data-filter="sentinelle">Sentinelle &amp; Réflexe</button>
+                <span id="wk-search-status" class="wk-search-status" aria-live="polite"></span>
+            </div>
+        </header>
+
+        <!-- Grille principale 3 colonnes façon Wikipédia -->
+        <div class="wk-layout">
+
+            <!-- COLONNE GAUCHE : Sommaire hiérarchique fixe -->
+            <aside class="wk-sidebar-toc" aria-label="Sommaire de l'article">
+                <div class="wk-toc-header">
+                    <strong>Sommaire</strong>
+                    <button type="button" id="wk-toc-toggle" class="wk-toc-toggle" aria-expanded="true">masquer</button>
+                </div>
+                <nav id="wk-toc-nav" class="wk-toc-nav">
+                    <div class="wk-toc-group">
+                        <a href="#intro" class="wk-toc-root">Début</a>
+                    </div>
+
+                    <div class="wk-toc-group">
+                        <a href="#partie-1-guide" class="wk-toc-root">1. Guide pratique OBNL</a>
+                        <ol>
+                            <li><a href="#guide-1-1">1.1 Pourquoi un bastion dédié ?</a></li>
+                            <li><a href="#guide-1-2">1.2 Matériel &amp; réglages BIOS</a></li>
+                            <li><a href="#guide-1-3">1.3 Installation depuis clé USB</a></li>
+                            <li><a href="#guide-1-4">1.4 Coffre-fort &amp; sentinelle</a></li>
+                            <li><a href="#guide-1-5">1.5 Routine hebdomadaire</a></li>
+                        </ol>
+                    </div>
+
+                    <div class="wk-toc-group">
+                        <a href="#partie-2-glossaire" class="wk-toc-root">2. Glossaire BSD &amp; RAPTOR</a>
+                        <ol>
+                            <li><a href="#glossaire-securelevel">2.1 kern.securelevel=1</a></li>
+                            <li><a href="#glossaire-worm">2.2 Stockage WORM</a></li>
+                            <li><a href="#glossaire-chflags">2.3 Drapeaux schg et sappnd</a></li>
+                            <li><a href="#glossaire-pledge-unveil">2.4 pledge(2) et unveil(2)</a></li>
+                            <li><a href="#glossaire-c99-zero-heap">2.5 Architecture C99 0-Heap</a></li>
+                            <li><a href="#glossaire-oom">2.6 Immunité OOM (-1000)</a></li>
+                            <li><a href="#glossaire-pf">2.7 Packet Filter (pf)</a></li>
+                            <li><a href="#glossaire-synproxy">2.8 Protection synproxy</a></li>
+                            <li><a href="#glossaire-em0">2.9 Contrôleur Intel em0</a></li>
+                            <li><a href="#glossaire-fanotify">2.10 Canaris &amp; fanotify</a></li>
+                            <li><a href="#glossaire-reflex">2.11 Riposte SIGSTOP / SIGKILL</a></li>
+                            <li><a href="#glossaire-blackbox">2.12 Boîte noire /raptor_blackbox</a></li>
+                        </ol>
+                    </div>
+                </nav>
+            </aside>
+
+            <!-- COLONNE CENTRALE : Corps encyclopédique -->
+            <main class="wk-article">
+
+                <!-- Introduction encyclopédique -->
+                <section id="intro" class="wk-lead wk-searchable" data-category="all">
+                    <p>
+                        <strong>CENTURION / RAPTOR-OS 2.0</strong> est une architecture de défense numérique
+                        souveraine <a href="#glossaire-c99-zero-heap" class="wk-xref">bare-metal</a> bâtie sur le
+                        système d'exploitation <strong>OpenBSD/amd64</strong> et complétée par un arsenal d'intervention
+                        chirurgicale écrit en <strong>C99 pur sans allocation dynamique</strong>. Conçu à l'origine
+                        pour protéger des passerelles transactionnelles critiques contre les attaques par déni de
+                        service et l'altération de journaux d'audit, le système est distribué gratuitement sous
+                        <strong>licence libre ISC</strong> afin d'offrir aux <strong>organismes à but non lucratif (OBNL)</strong>
+                        et aux organisations régionales une protection de calibre institutionnel contre les rançongiciels.
+                    </p>
+                    <p>
+                        Cette page réunit deux ressources complémentaires : un <strong>guide pratique pas-à-pas</strong>
+                        pour déployer et exploiter le système au sein d'un organisme sans équipe informatique dédiée, et
+                        un <strong>glossaire encyclopédique</strong> détaillant chaque mécanisme noyau, réseau et
+                        médico-légal. Chaque lien bleu permet de naviguer directement entre la pratique et la théorie.
+                    </p>
+                </section>
+
+                <!-- ============================================================
+                     PARTIE I : GUIDE PRATIQUE PAS-À-PAS POUR LES OBNL
+                     ============================================================ -->
+                <section id="partie-1-guide" class="wk-part">
+                    <div class="wk-part-banner">
+                        <span class="wk-part-tag">PARTIE I — DÉPLOIEMENT &amp; EXPLOITATION</span>
+                        <h2>Guide pratique pas-à-pas pour les administrateurs d'OBNL</h2>
+                    </div>
+
+                    <article id="guide-1-1" class="wk-entry wk-searchable" data-category="guide-obnl">
+                        <h3>1.1 Pourquoi un bastion dédié pour un organisme à but non lucratif ?</h3>
+                        <p>
+                            Les organismes communautaires, maisons d'hébergement, comptoirs d'aide alimentaire et
+                            associations régionales conservent des dossiers tout aussi sensibles que ceux d'une clinique
+                            ou d'un cabinet juridique : suivis psychosociaux, coordonnées de personnes vulnérables,
+                            listes de donateurs et pièces comptables. Les groupes cybercriminels ciblent activement
+                            ces structures — à l'image de la cyberattaque par rançongiciel qui a paralysé la Ville de
+                            Montmagny en janvier 2021 — en pratiquant la <strong>double extorsion</strong> :
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Chiffrement et paralysie :</strong> le logiciel malveillant verrouille les
+                                partages réseau et les bases de données, interrompant les services pendant des semaines.
+                            </li>
+                            <li>
+                                <strong>Exfiltration vers le dark web :</strong> avant même de bloquer les écrans,
+                                les pirates copient les dossiers confidentiels hors du bâtiment pour menacer de les
+                                publier si la rançon n'est pas versée.
+                            </li>
+                        </ul>
+                        <p>
+                            Déployé comme coffre-fort d'archives et passerelle de filtrage, <strong>CENTURION / RAPTOR-OS 2.0</strong>
+                            neutralise ces deux menaces simultanément : les dossiers scellés bénéficient d'une
+                            <a href="#glossaire-worm" class="wk-xref">immuabilité matérielle et logicielle (WORM)</a>
+                            verrouillée par <a href="#glossaire-securelevel" class="wk-xref">kern.securelevel=1</a>,
+                            tandis que le pare-feu noyau <a href="#glossaire-pf" class="wk-xref">Packet Filter (pf)</a>
+                            interdit toute sortie non autorisée de données vers Internet.
+                        </p>
+                    </article>
+
+                   <article id="guide-1-2" class="wk-entry wk-searchable" data-category="guide-obnl">
+                        <h3>1.2 Choisir le matériel et préparer le BIOS/UEFI</h3>
+                        <p>
+                            RAPTOR-OS 2.0 s'installe directement sur le matériel physique (<em>bare-metal</em>), sans
+                            hyperviseur ni couche virtuelle complexe. Pour garantir un fonctionnement continu 24 h/24
+                            et 7 j/7 dans un local technique, il convient de privilégier une machine fixe professionnelle
+                            reconditionnée ou un boîtier réseau dédié.
+                        </p>
+                        <div class="wk-spec-grid">
+                            <div class="wk-spec-card">
+                                <strong>Configuration matérielle recommandée</strong>
+                                <ul>
+                                    <li>Processeur 64 bits compatible <code>amd64</code> (Intel Core i5/i7 ou AMD Ryzen).</li>
+                                    <li>Minimum 4 Go de mémoire vive (8 Go recommandés pour la <a href="#glossaire-blackbox" class="wk-xref">boîte noire en RAM</a>).</li>
+                                    <li>Disque SSD ou NVMe interne dédié (le disque entier sera formaté).</li>
+                                    <li>Port réseau filaire RJ-45 équipé d'un <a href="#glossaire-em0" class="wk-xref">contrôleur Ethernet Intel (em0)</a>.</li>
+                                </ul>
+                            </div>
+                            <div class="wk-spec-card">
+                                <strong>Formats recommandés en production (24/7)</strong>
+                                <p>
+                                    Privilégiez un <strong>Mini-PC d'entreprise</strong> (Lenovo ThinkCentre Tiny, Dell
+                                    OptiPlex Micro, HP EliteDesk Mini), une <strong>tour compacte SFF</strong> (permettant
+                                    l'ajout d'une seconde carte réseau Intel PCIe) ou un <strong>boîtier pare-feu
+                                    industriel fanless</strong>. Installé dans une armoire verrouillée avec un petit
+                                    onduleur (UPS), ce matériel offre une dissipation thermique fiable sans batterie
+                                    lithium interne.
+                                </p>
+                            </div>
+                        </div>
+                        <p>
+                            <strong>Réglages préalables dans le BIOS/UEFI :</strong> avant de démarrer sur la clé USB,
+                            entrez dans le menu de configuration de la machine (touche <code>F1</code>, <code>F2</code>
+                            ou <code>Suppr</code> à l'allumage), désactivez l'option <strong>Secure Boot</strong> dans
+                            l'onglet sécurité, activez le redémarrage automatique après coupure de courant (<em>AC Power
+                            Recovery : Power On</em>) et placez le démarrage sur périphérique USB en tête de liste.
+                        </p>
+                    </article>
+
+                    <article id="guide-1-3" class="wk-entry wk-searchable" data-category="guide-obnl">
+                        <h3>1.3 Installer RAPTOR-OS 2.0 depuis la clé USB</h3>
+                        <ol>
+                            <li>
+                                <strong>Raccordement physique :</strong> reliez le port Ethernet RJ-45 du bastion au
+                                routeur ou commutateur principal de l'organisme, puis insérez la clé USB d'installation
+                                contenant l'image <code>raptor-os-2.0-amd64.iso</code>.
+                            </li>
+                            <li>
+                                <strong>Démarrage et langue :</strong> à l'invite d'installation OpenBSD/RAPTOR, choisissez
+                                <code>(I)nstall</code>, sélectionnez la disposition clavier canadienne-française (<code>cf</code>)
+                                et attribuez un nom d'hôte explicite (par exemple <code>bastion.organisme.local</code>).
+                            </li>
+                            <li>
+                                <strong>Configuration réseau statique :</strong> configurez l'interface filaire (<code>em0</code>)
+                                avec une adresse IP locale fixe hors de la plage DHCP du routeur (ex. <code>192.168.1.250</code>)
+                                afin que les postes de travail retrouvent toujours le coffre-fort à la même adresse.
+                            </li>
+                            <li>
+                                <strong>Partitionnement sécurisé :</strong> acceptez le schéma de partitions automatique ;
+                                il isole les répertoires système en lecture seule et prépare l'espace dédié aux archives
+                                protégées ainsi qu'au journal inviolable <a href="#glossaire-blackbox" class="wk-xref">/raptor_blackbox</a>.
+                            </li>
+                            <li>
+                                <strong>Finalisation :</strong> une fois l'ensemble des archives système installé (incluant
+                                <code>site80.tgz</code>), retirez la clé USB et redémarrez la machine.
+                            </li>
+                        </ol>
+                    </article>
+
+                    <article id="guide-1-4" class="wk-entry wk-searchable" data-category="guide-obnl">
+                        <h3>1.4 Activer le coffre-fort immuable et la sentinelle anti-rançongiciel</h3>
+                        <p>
+                            Une fois le système démarré, trois verrous complémentaires transforment la machine en
+                            coffre-fort résistant aux rançongiciels :
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Scellement des archives par drapeaux noyau :</strong> les dossiers contenant les
+                                sauvegardes hebdomadaires et les documents maîtres reçoivent les attributs système
+                                <a href="#glossaire-chflags" class="wk-xref"><code>schg</code> (immuable) et <code>sappnd</code> (ajout seul)</a>.
+                                Dès que le noyau bascule en <a href="#glossaire-securelevel" class="wk-xref"><code>kern.securelevel=1</code></a>,
+                                aucun programme — pas même un pirate ayant obtenu les droits <code>root</code> — ne peut
+                                chiffrer, modifier ou supprimer ces fichiers.
+                            </li>
+                            <li>
+                                <strong>Verrouillage des flux réseau :</strong> le pare-feu <a href="#glossaire-pf" class="wk-xref"><code>pf</code></a>
+                                applique une politique de refus par défaut et bloque toute connexion sortante initiée par
+                                le serveur vers Internet, empêchant l'exfiltration de données vers le dark web.
+                            </li>
+                            <li>
+                                <strong>Déploiement des leurres actifs (canaris) :</strong> dans l'environnement de
+                                surveillance active, l'outil <code>rap sentry</code> dépose des fichiers appâts surveillés
+                                au niveau du noyau via <a href="#glossaire-fanotify" class="wk-xref"><code>fanotify</code></a>.
+                                Dès qu'un processus suspect touche un leurre, le moteur réflexe déclenche une
+                                <a href="#glossaire-reflex" class="wk-xref">riposte immédiate (<code>SIGSTOP</code> puis <code>SIGKILL</code>)</a>
+                                avant que les vrais dossiers ne soient atteints.
+                            </li>
+                        </ul>
+                    </article>
+
+                    <article id="guide-1-5" class="wk-entry wk-searchable" data-category="guide-obnl">
+                        <h3>1.5 Routine de vérification hebdomadaire (moins de 2 minutes)</h3>
+                        <p>
+                            La maintenance courante ne nécessite aucune connaissance avancée en programmation. Une fois
+                            par semaine, la personne responsable vérifie quatre indicateurs depuis la console :
+                        </p>
+                        <pre class="wk-code-block"><code># 1. Vérifier que le verrouillage noyau est bien actif (doit afficher 1)
+sysctl kern.securelevel
+
+# 2. Contrôler le pare-feu pf et les adresses bloquées
+pfctl -si | head -n 12
+
+# 3. Vérifier l'intégrité des leurres et l'état armé de la sentinelle
+rap sentry status
+
+# 4. Consulter la boîte noire médico-légale
+rap sentry dump</code></pre>
+                        <p>
+                            En cas de tentative d'attaque bloquée, la boîte noire affiche l'heure exacte, le nom du
+                            programme intercepté et la latence d'abattage en nanosecondes, permettant d'identifier
+                            immédiatement quel poste du bureau doit être nettoyé.
+                        </p>
+                    </article>
+                </section>
+
+                <!-- ============================================================
+                     PARTIE II : GLOSSAIRE ENCYCLOPÉDIQUE BSD & RAPTOR-OS 2.0
+                     ============================================================ -->
+                <section id="partie-2-glossaire" class="wk-part">
+                    <div class="wk-part-banner">
+                        <span class="wk-part-tag">PARTIE II — RÉFÉRENCE TECHNIQUE &amp; ARCHITECTURE</span>
+                        <h2>Glossaire encyclopédique BSD &amp; RAPTOR-OS 2.0</h2>
+                    </div>
+
+                    <!-- 2.1 kern.securelevel=1 -->
+                    <article id="glossaire-securelevel" class="wk-entry wk-glossary-card wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>sysctl kern.securelevel</code>
+                        </div>
+                        <h3>2.1 kern.securelevel=1 (Verrouillage du niveau de sécurité noyau)</h3>
+                        <p>
+                            <strong>Définition :</strong> Mécanisme historique des systèmes BSD (OpenBSD, FreeBSD, NetBSD)
+                            qui restreint les privilèges du superutilisateur <code>root</code> lui-même une fois que le
+                            système a terminé sa séquence de démarrage multi-utilisateur.
+                        </p>
+                        <p>
+                            <strong>Fonctionnement technique :</strong> Au démarrage initial (niveau <code>0</code>), les
+                            scripts d'administration appliquent les règles de pare-feu et les attributs d'immuabilité
+                            sur les fichiers critiques. Dès que le système passe au niveau <code>1</code> (<em>Secure mode</em>),
+                            le noyau interdit strictement de :
+                        </p>
+                        <ul>
+                            <li>Retirer les drapeaux système <code>schg</code> ou <code>sappnd</code> sur un fichier ou un répertoire.</li>
+                            <li>Écrire directement dans la mémoire physique (<code>/dev/mem</code>, <code>/dev/kmem</code>) ou charger des modules noyau.</li>
+                            <li>Abaisser la valeur de <code>kern.securelevel</code> sans un redémarrage physique complet de la machine (en mode mono-utilisateur devant le clavier).</li>
+                        </ul>
+                        <p>
+                            <strong>Rôle dans RAPTOR-OS 2.0 :</strong> Garantit qu'un attaquant ayant compromis un service
+                            réseau et obtenu une élévation de privilèges <code>root</code> reste incapable de désactiver
+                            les protections ou de modifier les archives scellées.
+                        </p>
+                    </article>
+
+                    <!-- 2.2 Stockage WORM -->
+                    <article id="glossaire-worm" class="wk-entry wk-glossary-card wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>Write Once, Read Many</code>
+                        </div>
+                        <h3>2.2 Stockage WORM (Write Once, Read Many)</h3>
+                        <p>
+                            <strong>Définition :</strong> Modèle de conservation de données dans lequel une information,
+                            une fois écrite, peut être lue autant de fois que nécessaire mais ne peut plus être ni
+                            modifiée, ni réécrite, ni effacée pendant toute la durée de son verrouillage.
+                        </p>
+                        <p>
+                            <strong>Rôle dans RAPTOR-OS 2.0 :</strong> Contrairement aux supports optiques physiques
+                            coûteux, RAPTOR-OS réalise un stockage WORM logiciel directement sur disque SSD/NVMe grâce
+                            à la combinaison des <a href="#glossaire-chflags" class="wk-xref">drapeaux d'inœuds <code>schg</code></a>
+                            et de <a href="#glossaire-securelevel" class="wk-xref"><code>kern.securelevel=1</code></a>.
+                            Lorsqu'un rançongiciel tente d'ouvrir un fichier d'archive en écriture pour le remplacer par
+                            une version chiffrée, le noyau oppose immédiatement l'erreur <code>EPERM (Operation not permitted)</code>.
+                        </p>
+                    </article>
+
+                    <!-- 2.3 Drapeaux schg et sappnd -->
+                    <article id="glossaire-chflags" class="wk-entry wk-glossary-card wk-searchable" data-category="noyau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Noyau &amp; Immuabilité</span>
+                            <code>chflags(1) / chflags(2)</code>
+                        </div>
+                        <h3>2.3 Drapeaux système schg et sappnd</h3>
+                        <p>
+                            <strong>Définition :</strong> Attributs étendus stockés directement dans les métadonnées
+                            (inœuds) du système de fichiers BSD UFS2/FFS et gérés par la commande <code>chflags</code>.
+                        </p>
+                        <ul>
+                            <li>
+                                <strong><code>schg</code> (<em>System Immutable Flag</em>) :</strong> rend un fichier
+                                ou un répertoire totalement figé. Aucun renommage, aucune troncature, aucune écriture et
+                                aucune suppression ne sont possibles. Appliqué sur <code>/etc/pf.conf</code>, les
+                                binaires critiques et les dossiers d'archives.
+                            </li>
+                            <li>
+                                <strong><code>sappnd</code> (<em>System Append-Only Flag</em>) :</strong> autorise
+                                uniquement l'ajout de nouvelles données à la fin d'un fichier existant, tout en interdisant
+                                d'effacer ou d'altérer les lignes déjà écrites. Idéal pour garantir l'intégrité des
+                                journaux d'audit et de conformité.
+                            </li>
+                        </ul>
+                        <pre class="wk-code-block"><code># Sceller un dossier d'archives en mode immuable WORM
+chflags -R schg /var/raptor_vault/archives_obnl
+
+# Protéger un journal d'audit en mode ajout seul
+chflags sappnd /var/log/raptor_audit.log</code></pre>
+                    </article>
+
+                    <!-- 2.4 pledge(2) et unveil(2) -->
+                    <article id="glossaire-pledge-unveil" class="wk-entry wk-glossary-card wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>pledge(2) · unveil(2)</code>
+                        </div>
+                        <h3>2.4 Confinement natif pledge(2) et unveil(2)</h3>
+                        <p>
+                            <strong>Définition :</strong> Deux appels système exclusifs à OpenBSD permettant à chaque
+                            programme de restreindre volontairement ses propres capacités dès son initialisation, selon
+                            le principe du moindre privilège.
+                        </p>
+                        <ul>
+                            <li>
+                                <strong><code>pledge(2)</code> :</strong> déclare les seules familles d'appels système
+                                (« promesses », telles que <code>stdio</code>, <code>inet</code>, <code>rpath</code>)
+                                que le processus a le droit d'utiliser. Si une faille mémoire tente d'exécuter un shell
+                                ou d'ouvrir un socket non déclaré, le noyau tue immédiatement le processus par
+                                <code>SIGABRT</code>.
+                            </li>
+                            <li>
+                                <strong><code>unveil(2)</code> :</strong> masque l'intégralité de l'arborescence du
+                                disque à l'exception explicite des quelques chemins indispensables au programme. Un
+                                service réseau compromis devient littéralement aveugle au reste du système de fichiers.
+                            </li>
+                        </ul>
+                    </article>
+
+                    <!-- 2.5 Architecture C99 0-Heap -->
+                    <article id="glossaire-c99-zero-heap" class="wk-entry wk-glossary-card wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>ISO/IEC 9899:1999 · Static Stack</code>
+                        </div>
+                        <h3>2.5 Architecture C99 pur statique et 0-Heap</h3>
+                        <p>
+                            <strong>Définition :</strong> Conception logicielle dans laquelle les outils critiques
+                            (tels que la console tactique <code>rap netop</code> et le moteur réflexe <code>rap_reflex</code>)
+                            sont écrits en langage C99 standard sans aucune bibliothèque tierce externe et sans appel
+                            d'allocation dynamique sur le tas (<code>malloc</code>, <code>calloc</code>, <code>realloc</code>)
+                            durant l'exécution.
+                        </p>
+                        <p>
+                            <strong>Avantages opérationnels :</strong>
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Immunité contre les attaques <em>Supply Chain</em> :</strong> zéro dépendance
+                                externe à mettre à jour, aucun parseur tiers vulnérable.
+                            </li>
+                            <li>
+                                <strong>Déterminisme temps réel :</strong> tous les tampons sont dimensionnés statiquement
+                                à la compilation, éliminant tout risque de fuite mémoire, de fragmentation ou de panne
+                                par épuisement de RAM en pleine attaque.
+                            </li>
+                        </ul>
+                    </article>
+
+                    <!-- 2.6 Immunité OOM (-1000) -->
+                    <article id="glossaire-oom" class="wk-entry wk-glossary-card wk-searchable" data-category="confinement">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Confinement &amp; C99</span>
+                            <code>/proc/self/oom_score_adj · mlockall(2)</code>
+                        </div>
+                        <h3>2.6 Immunité OOM (-1000) et verrouillage RAM (mlockall)</h3>
+                        <p>
+                            <strong>Définition :</strong> Mécanisme d'autoprotection implémenté dans le module
+                            <code>rap_oom</code> garantissant que les processus de défense restent prioritaires et
+                            résidents en mémoire physique même lors d'une saturation extrême de la machine.
+                        </p>
+                        <p>
+                            <strong>Fonctionnement technique :</strong> Lorsqu'un rançongiciel ou un déni de service
+                            sature la mémoire vive d'un serveur, le gestionnaire <em>Out-Of-Memory (OOM Killer)</em> du
+                            noyau choisit et abat des processus pour libérer de la RAM. En inscrivant la valeur
+                            <code>-1000</code> dans <code>/proc/self/oom_score_adj</code> et en verrouillant ses pages
+                            mémoire via <code>mlockall(MCL_CURRENT | MCL_FUTURE)</code>, la sentinelle RAPTOR devient
+                            intouchable par le OOM Killer et ne subit aucun ralentissement lié au fichier d'échange (<em>swap</em>).
+                        </p>
+                    </article>
+
+                    <!-- 2.7 Packet Filter (pf) -->
+                    <article id="glossaire-pf" class="wk-entry wk-glossary-card wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>/etc/pf.conf · pfctl(8)</code>
+                        </div>
+                        <h3>2.7 Packet Filter (pf) et étanchéité des flux sortants</h3>
+                        <p>
+                            <strong>Définition :</strong> Le pare-feu natif d'OpenBSD, intégré directement au cœur du
+                            noyau réseau et reconnu pour la clarté de sa syntaxe déclarative et la vitesse de ses
+                            tables d'états.
+                        </p>
+                        <p>
+                            <strong>Stratégie défensive dans RAPTOR-OS 2.0 :</strong>
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Refus total par défaut (<code>block all</code>) :</strong> tout paquet entrant
+                                ou sortant qui n'est pas explicitement autorisé est silencieusement détruit.
+                            </li>
+                            <li>
+                                <strong>Filtrage sortant strict (<em>Egress Filtering</em>) :</strong> contrairement
+                                aux pare-feu domestiques qui laissent tout sortir librement, RAPTOR-OS bloque les
+                                connexions initiées depuis le serveur vers Internet. Un logiciel malveillant ne peut ni
+                                joindre son serveur de commande (C2) ni exfiltrer les fichiers d'un OBNL vers le dark web.
+                            </li>
+                            <li>
+                                <strong>Tables dynamiques :</strong> les listes <code>&lt;partenaires_paiement&gt;</code>
+                                et <code>&lt;bruteforce&gt;</code> permettent d'isoler automatiquement en mémoire noyau
+                                toute adresse IP hostile sans recharger la configuration.
+                            </li>
+                        </ul>
+                    </article>
+
+                    <!-- 2.8 Protection synproxy -->
+                    <article id="glossaire-synproxy" class="wk-entry wk-glossary-card wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>pass in ... synproxy state</code>
+                        </div>
+                        <h3>2.8 Protection anti-inondation synproxy state</h3>
+                        <p>
+                            <strong>Définition :</strong> Directive de <code>pf</code> permettant au pare-feu d'agir
+                            comme mandataire (proxy) lors de la poignée de main TCP en trois temps (<code>SYN</code>,
+                            <code>SYN-ACK</code>, <code>ACK</code>) avant de transmettre la connexion au service final.
+                        </p>
+                        <p>
+                            <strong>Rôle dans RAPTOR-OS 2.0 :</strong> Lors d'une attaque par saturation TCP (<em>SYN Flood</em>)
+                            menée par un botnet, des milliers de connexions incomplètes sont envoyées avec des adresses
+                            sources falsifiées. Avec <code>synproxy state</code>, le noyau OpenBSD absorbe et filtre
+                            ces paquets fantômes à très haute cadence ; le service applicatif derrière le pare-feu ne
+                            reçoit que des clients légitimes ayant réellement validé l'échange TCP complet.
+                        </p>
+                    </article>
+
+                    <!-- 2.9 Contrôleur Intel em0 -->
+                    <article id="glossaire-em0" class="wk-entry wk-glossary-card wk-searchable" data-category="reseau">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Réseau &amp; pf</span>
+                            <code>em(4) · IEEE 802.3</code>
+                        </div>
+                        <h3>2.9 Contrôleur Ethernet Intel dédié (interface em0)</h3>
+                        <p>
+                            <strong>Définition :</strong> Pilote réseau OpenBSD <code>em(4)</code> prenant en charge
+                            les contrôleurs Ethernet Gigabit Intel (familles I217, I218, I219-LM, 82574L, etc.) présents
+                            sur les cartes mères serveurs et les portables professionnels comme le ThinkPad T490.
+                        </p>
+                        <p>
+                            <strong>Pourquoi ce choix matériel :</strong> Les puces réseau Intel bénéficient d'une
+                            documentation matérielle ouverte, d'un déchargement matériel des sommes de contrôle
+                            (<em>hardware checksum offloading</em>) et d'une stabilité éprouvée sous forte charge dans
+                            le noyau BSD, évitant les micro-coupures et les goulots d'étranglement fréquents sur les
+                            adaptateurs USB ou grand public.
+                        </p>
+                    </article>
+
+                    <!-- 2.10 Canaris & fanotify -->
+                    <article id="glossaire-fanotify" class="wk-entry wk-glossary-card wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>fanotify_init(2) · FAN_OPEN_PERM</code>
+                        </div>
+                        <h3>2.10 Fichiers leurres (canaris) et interception noyau fanotify</h3>
+                        <p>
+                            <strong>Définition :</strong> Piège actif implémenté dans <code>sentry_engine.c</code> qui
+                            combine des fichiers appâts crédibles avec une interception synchrone au niveau du noyau.
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Anatomie du leurre :</strong> la fonction <code>sentry_deploy_canary()</code>
+                                génère un fichier binaire dense de 32 Ko (<code>64 × 512 octets</code>) doté de l'en-tête
+                                magique d'une base de mots de passe KeePass (<code>03 D9 A2 9A 67 FB 4B B5</code>),
+                                placé en tête d'ordre alphabétique dans les répertoires critiques (<code>/home</code>,
+                                <code>/var/www</code>, <code>/var/lib</code>, <code>/etc</code>).
+                            </li>
+                            <li>
+                                <strong>Verrouillage synchrone <code>FAN_OPEN_PERM</code> :</strong> contrairement à
+                                une surveillance passive qui alerte *après* le chiffrement, <code>FAN_OPEN_PERM</code>
+                                suspend l'appel système <code>open()</code> du programme agresseur directement dans le
+                                noyau tant que la sentinelle RAPTOR n'a pas rendu sa décision (<code>FAN_DENY</code>).
+                                En veille, la boucle <code>poll()</code> consomme exactement <strong>0 % de CPU</strong>.
+                            </li>
+                        </ul>
+                    </article>
+
+                    <!-- 2.11 Riposte SIGSTOP / SIGKILL -->
+                    <article id="glossaire-reflex" class="wk-entry wk-glossary-card wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>rap sentry run --arm · SIGSTOP + SIGKILL</code>
+                        </div>
+                        <h3>2.11 Riposte réflexe chirurgicale (SIGSTOP puis SIGKILL)</h3>
+                        <p>
+                            <strong>Définition :</strong> Séquence ordonnancée d'élimination exécutée par
+                            <code>rap_reflex_dispatch()</code> dès qu'un accès non autorisé à un fichier canari est
+                            intercepté en mode armé (<code>--arm</code> ou <code>-a</code>).
+                        </p>
+                        <ol>
+                            <li>
+                                <strong>Garde-fou d'inviolabilité :</strong> vérification immédiate que le PID cible
+                                n'est ni <code>0</code>, ni <code>1</code> (<code>init</code>/<code>systemd</code>),
+                                ni la sentinelle elle-même, ni son shell parent.
+                            </li>
+                            <li>
+                                <strong>Révocation noyau (<code>FAN_DENY</code>) :</strong> rejet instantané de la
+                                requête d'ouverture du fichier.
+                            </li>
+                            <li>
+                                <strong>Paralysie immédiate (<code>SIGSTOP</code>) :</strong> gel instantané de
+                                l'exécution du processus malveillant afin qu'il ne puisse plus exécuter une seule
+                                instruction de chiffrement pendant la collecte des preuves.
+                            </li>
+                            <li>
+                                <strong>Destruction non-différable (<code>SIGKILL</code>) :</strong> élimination
+                                définitive du processus par le noyau et fermeture forcée de tous ses descripteurs de
+                                fichiers et sockets réseau.
+                            </li>
+                        </ol>
+                    </article>
+
+                    <!-- 2.12 Boîte noire /raptor_blackbox -->
+                    <article id="glossaire-blackbox" class="wk-entry wk-glossary-card wk-searchable" data-category="sentinelle">
+                        <div class="wk-entry-meta">
+                            <span class="wk-domain-badge">Sentinelle &amp; Réflexe</span>
+                            <code>/dev/shm/raptor_blackbox · rap sentry dump</code>
+                        </div>
+                        <h3>2.12 Boîte noire médico-légale (/raptor_blackbox)</h3>
+                        <p>
+                            <strong>Définition :</strong> Journal d'incident haute vitesse résidant en mémoire partagée
+                            (<code>/dev/shm/raptor_blackbox</code>) et doublé sur stockage immuable, conçu pour
+                            conserver des preuves médico-légales inaltérables même si le disque principal est saturé.
+                        </p>
+                        <p>
+                            <strong>Informations enregistrées à chaque alerte :</strong> horodatage haute précision
+                            (<code>CLOCK_REALTIME</code>), identifiant du processus (<code>PID</code>), ligne de
+                            commande complète extraite avant destruction, motif du déclenchement
+                            (<code>TRIGGER_CANARY_BREACH</code>), confirmation de l'abattage et latence totale de la
+                            riposte mesurée en nanosecondes (<code>CLOCK_MONOTONIC</code>).
+                        </p>
+                    </article>
+
+                </section>
+            </main>
+
+            <!-- COLONNE DROITE : Fiche signalétique technique (Infobox style Wikipédia) -->
+            <aside class="wk-infobox" aria-label="Fiche technique CENTURION / RAPTOR-OS 2.0">
+                <div class="wk-infobox-title">CENTURION / RAPTOR-OS 2.0</div>
+                <div class="wk-infobox-subtitle">Bastion Numérique &amp; Coffre-Fort Souverain</div>
+
+                <div class="wk-infobox-emblem">
+                    <div class="wk-emblem-shield">BSD // C99</div>
+                    <span>Architecture Bare-Metal · 0-Heap · WORM</span>
+                </div>
+
+                <table class="wk-infobox-table">
+                    <tbody>
+                        <tr>
+                            <th scope="row">Socle système</th>
+                            <td>OpenBSD/amd64 (8.0) &amp; Arsenal C99</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Licence</th>
+                            <td>Libre ISC (0 $ — Usage OBNL &amp; public)</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Déploiement</th>
+                            <td>Bare-metal dédié (ISO bootable USB)</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Verrouillage noyau</th>
+                            <td><code>kern.securelevel=1</code> + <code>schg</code> / <code>sappnd</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Confinement</th>
+                            <td><code>chroot</code>, <code>pledge(2)</code>, <code>unveil(2)</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Pare-feu noyau</th>
+                            <td>Packet Filter (<code>pf</code>) + <code>synproxy</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Sentinelle active</th>
+                            <td><code>fanotify</code> (<code>FAN_OPEN_PERM</code>) + Canaris 32 Ko</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Riposte réflexe</th>
+                            <td><code>FAN_DENY</code> → <code>SIGSTOP</code> → <code>SIGKILL</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Boîte noire</th>
+                            <td><code>/raptor_blackbox</code> (RAM &amp; WORM)</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Empreinte RAM</th>
+                            <td>C99 statique 0-Heap · Score OOM <code>-1000</code></td>
+                        </tr>
+                       <tr>
+                            <th scope="row">Matériel type</th>
+                            <td>Mini-PC Pro / SFF reconditionné ou boîtier industriel (NIC Intel <code>em0</code>)</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="wk-infobox-links">
+                    <strong>Accès rapides du site :</strong>
+                    <a href="simulateur.html">→ Tester les règles dans le Simulateur pf</a>
+                    <a href="scenarios.html">→ Voir les analyses Post-Mortem</a>
+                    <a href="man.html">→ Consulter le Manuel complet</a>
+                </div>
+            </aside>
+
+        </div>
+    </div>
+
+    <!-- Barre flottante de retour contextuel après un clic sur un lien croisé -->
+    <div id="wk-return-bar" class="wk-return-bar" hidden>
+        <span id="wk-return-label">Lecture d'une définition du glossaire</span>
+        <button type="button" id="wk-return-btn" class="wk-return-btn">← Revenir à l'étape du guide</button>
+    </div>
+
+    <script src="assets/js/wiki-app.js" defer></script>
+</body>
+</html>
